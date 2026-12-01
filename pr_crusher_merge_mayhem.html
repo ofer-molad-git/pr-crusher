@@ -1,0 +1,1955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PR Crusher: Merge Mayhem // Side-Scrolling GitHub Platformer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,700;1,700&family=Fira+Code:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --gh-bg: #0d1117;
+            --gh-surface: #161b22;
+            --gh-border: #30363d;
+            --gh-text: #c9d1d9;
+            --gh-muted: #8b949e;
+            --gh-green: #238636;
+            --gh-green-bright: #3fb950;
+            --gh-red: #da3633;
+            --gh-red-bright: #f85149;
+            --gh-purple: #8957e5;
+            --gh-orange: #f0883e;
+            --gh-blue: #58a6ff;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #010409;
+            color: var(--gh-text);
+            font-family: 'Fira Code', monospace;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        .arcade-font {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        .comic-font {
+            font-family: 'Comic Neue', cursive, sans-serif;
+        }
+
+        /* Subtle CRT scanline texture */
+        .crt-overlay {
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%, 
+                rgba(0, 0, 0, 0.22) 50%
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+        }
+
+        /* GitHub Arcade Buttons */
+        .btn-gh-green {
+            background: linear-gradient(180deg, #2ea043 0%, #238636 100%);
+            border: 2px solid #3fb950;
+            box-shadow: 0 4px 0 #196127, 0 8px 20px rgba(46, 160, 67, 0.35);
+            transition: all 0.08s ease;
+        }
+        .btn-gh-green:hover {
+            filter: brightness(1.12);
+            transform: translateY(-1px);
+        }
+        .btn-gh-green:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #196127;
+        }
+
+        .btn-gh-secondary {
+            background: #21262d;
+            border: 1px solid #363b42;
+            box-shadow: 0 3px 0 #010409;
+            transition: all 0.08s ease;
+        }
+        .btn-gh-secondary:hover {
+            background: #30363d;
+            border-color: #8b949e;
+        }
+        .btn-gh-secondary:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #010409;
+        }
+
+        /* Mobile Touch Controls */
+        .touch-btn {
+            background: rgba(22, 27, 34, 0.88);
+            border: 2px solid #30363d;
+            box-shadow: 0 4px 0 #010409;
+            backdrop-filter: blur(4px);
+        }
+        .touch-btn:active, .touch-btn.active {
+            background: rgba(88, 166, 255, 0.28);
+            border-color: #58a6ff;
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #010409;
+        }
+        .touch-btn-smash {
+            background: rgba(35, 134, 54, 0.9);
+            border: 2px solid #3fb950;
+            box-shadow: 0 4px 0 #0f3d18;
+        }
+        .touch-btn-smash:active, .touch-btn-smash.active {
+            background: rgba(63, 185, 80, 1);
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #0f3d18;
+        }
+    </style>
+</head>
+<body class="bg-[#010409] text-[#c9d1d9]">
+
+    <!-- Main Game Container -->
+    <div id="game-shell" class="relative w-full h-full max-w-6xl max-h-[840px] flex flex-col bg-[#0d1117] border-x border-y md:rounded-xl border-[#30363d] shadow-2xl overflow-hidden">
+        
+        <!-- Top GitHub Dark Mode Header & Live HUD -->
+        <header class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#161b22] border-b border-[#30363d] z-20 shrink-0">
+            <!-- Repo Title & Branch -->
+            <div class="flex items-center gap-2 min-w-0">
+                <svg class="w-5 h-5 text-[#3fb950] shrink-0" viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Zm5.677-.177L9.573.677A.25.25 0 0 1 10 .854V2.5h1A2.5 2.5 0 0 1 13.5 5v5.628a2.251 2.251 0 1 1-1.5 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25.75a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z"></path>
+                </svg>
+                <div class="truncate text-xs sm:text-sm">
+                    <span class="text-[#58a6ff] font-semibold hidden lg:inline">acme-corp</span>
+                    <span class="text-[#8b949e] hidden lg:inline">/</span>
+                    <span class="font-bold text-white">legacy-monolith</span>
+                    <span class="ml-1.5 px-2 py-0.5 text-[10px] rounded-full bg-[#238636]/20 text-[#3fb950] border border-[#238636]/40">main ➔</span>
+                </div>
+            </div>
+
+            <!-- Live Metrics & Stale Graveyard Meter -->
+            <div class="flex items-center gap-1.5 sm:gap-2.5 text-xs">
+                <!-- Active Powerup Badges -->
+                <div id="hud-buffs" class="hidden md:flex items-center gap-1"></div>
+
+                <!-- Score -->
+                <div class="flex items-center gap-1 bg-[#0d1117] px-2 py-1 rounded-md border border-[#30363d]">
+                    <span class="text-[#3fb950] font-bold">★</span>
+                    <span id="hud-score" class="font-bold text-white">0</span>
+                </div>
+
+                <!-- High Score -->
+                <div class="hidden sm:flex items-center gap-1 bg-[#0d1117] px-2 py-1 rounded-md border border-[#30363d]" title="All-Time High Score">
+                    <span class="text-[#f0883e] font-bold">HI</span>
+                    <span id="hud-highscore" class="font-bold text-[#c9d1d9]">0</span>
+                </div>
+
+                <!-- Combo Streak -->
+                <div id="hud-combo-box" class="hidden items-center gap-1 bg-[#8957e5]/20 px-2 py-1 rounded-md border border-[#8957e5]">
+                    <span class="text-[#d2a8ff] font-bold" id="hud-combo">2x</span>
+                </div>
+
+                <!-- Visual Stale PR Graveyard Meter (0/5 Tombstones) -->
+                <div class="flex items-center gap-1.5 bg-[#0d1117] px-2.5 py-1 rounded-md border border-[#da3633]/70" title="Stale PR Graveyard: 5 slipped PRs = Game Over!">
+                    <span class="text-[#f85149] font-bold hidden sm:inline text-[11px]">GRAVEYARD:</span>
+                    <div id="hud-tombstones" class="flex items-center gap-0.5 text-xs">
+                        <span class="opacity-30">🪦</span>
+                        <span class="opacity-30">🪦</span>
+                        <span class="opacity-30">🪦</span>
+                        <span class="opacity-30">🪦</span>
+                        <span class="opacity-30">🪦</span>
+                    </div>
+                    <span id="hud-graveyard-count" class="font-bold text-[#f85149] ml-0.5">0/5</span>
+                </div>
+
+                <!-- Audio Mute & Share Button -->
+                <button id="btn-sound" class="btn-gh-secondary px-2 py-1 rounded text-xs cursor-pointer" title="Toggle Retro Synth Audio">
+                    🔊
+                </button>
+                <button id="btn-share-top" class="btn-gh-secondary px-2 py-1 rounded text-xs text-[#58a6ff] font-semibold hidden sm:flex items-center gap-1 cursor-pointer" title="Copy Shareable Game Link">
+                    <span>🔗 Share</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Challenge Banner (Shown if URL contains ?challenge=SCORE) -->
+        <div id="challenge-banner" class="hidden bg-[#8957e5]/90 text-white text-center py-1 px-3 text-xs font-bold tracking-wide border-b border-[#d2a8ff] z-20">
+            🏆 FRIEND CHALLENGE: Beat <span id="challenge-target">0</span> pts!
+        </div>
+
+        <!-- Main Canvas Wrapper -->
+        <div id="canvas-wrapper" class="relative flex-1 w-full overflow-hidden bg-[#0d1117]">
+            <canvas id="gameCanvas" class="block w-full h-full"></canvas>
+            <div class="crt-overlay absolute inset-0"></div>
+
+            <!-- Toast Notification -->
+            <div id="toast-msg" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-50 bg-[#161b22] border border-[#3fb950] text-[#3fb950] px-4 py-2 rounded-lg shadow-xl text-xs font-bold flex items-center gap-2">
+                <span>✅</span>
+                <span id="toast-text">Link copied to clipboard!</span>
+            </div>
+
+            <!-- START / TITLE SCREEN OVERLAY -->
+            <div id="start-screen" class="absolute inset-0 bg-[#0d1117]/88 backdrop-blur-sm z-30 flex flex-col items-center justify-center p-4 overflow-y-auto">
+                <div class="max-w-2xl w-full bg-[#161b22] border-2 border-[#30363d] rounded-xl p-5 sm:p-6 shadow-2xl text-center">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#238636]/20 border border-[#3fb950]/40 text-[#3fb950] text-xs mb-2.5">
+                        <span>git checkout -b feat/sprint-for-your-life ➔</span>
+                    </div>
+                    
+                    <h1 class="arcade-font text-xl sm:text-3xl text-white mb-1.5 tracking-tight leading-snug">
+                        <span class="text-[#3fb950]">PR CRUSHER:</span><br class="sm:hidden"> MERGE MAYHEM
+                    </h1>
+                    <p class="text-xs sm:text-sm text-[#8b949e] mb-4 max-w-xl mx-auto">
+                        Sprint <span class="text-white font-bold">left-to-right ➔</span> across floating codebase platforms! Stomp or whack incoming <span class="text-[#f0883e] font-bold">PR Monsters</span> while shouting <span class="text-[#3fb950] font-bold">"LGTM!"</span>—before <span class="text-[#f85149] font-bold">5 unreviewed PRs</span> slip past you into the <span class="text-[#f85149] font-bold">Stale PR Graveyard</span>!
+                    </p>
+
+                    <!-- Monsters & Mechanics Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left text-xs mb-4 bg-[#0d1117] p-3.5 rounded-lg border border-[#30363d]">
+                        <div>
+                            <div class="font-bold text-[#c9d1d9] mb-1.5 border-b border-[#30363d] pb-1">👾 PR Monsters (Right-to-Left):</div>
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="px-1.5 py-0.5 rounded bg-[#238636]/20 text-[#3fb950] border border-[#238636] font-bold text-[10px]">+2 -1</span>
+                                <span><b>Small PR Slime:</b> 1 Hit (Typo / CSS fix)</span>
+                            </div>
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="px-1.5 py-0.5 rounded bg-[#f0883e]/20 text-[#f0883e] border border-[#f0883e] font-bold text-[10px]">+340</span>
+                                <span><b>Medium PR Beast:</b> 3 Hits (Auth refactor)</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="px-1.5 py-0.5 rounded bg-[#da3633]/20 text-[#f85149] border border-[#da3633] font-bold text-[10px]">+14.8k</span>
+                                <span><b>Boss Monolith:</b> 6 Hits (Spaghetti beast!)</span>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="font-bold text-[#c9d1d9] mb-1.5 border-b border-[#30363d] pb-1">⚡ Dev Powerups & Graveyard:</div>
+                            <div class="mb-1">☕ <b>Espresso Shot:</b> Turbo speed & hammer</div>
+                            <div class="mb-1">✅ <b>CI Green Check:</b> Closes 1 Graveyard PR!</div>
+                            <div class="mb-1">💥 <b>Force Push:</b> Shockwave clears screen</div>
+                            <div class="text-[#f85149]">🪦 <b>Graveyard:</b> 5 slipped PRs = Abandoned!</div>
+                        </div>
+                    </div>
+
+                    <!-- Controls Guide -->
+                    <div class="flex flex-wrap items-center justify-center gap-2 text-[11px] text-[#8b949e] mb-5">
+                        <span class="bg-[#0d1117] px-2 py-1 rounded border border-[#30363d]"><kbd class="text-white font-bold">A / D</kbd> or <kbd class="text-white font-bold">◀ / ▶</kbd> Run</span>
+                        <span class="bg-[#0d1117] px-2 py-1 rounded border border-[#30363d]"><kbd class="text-white font-bold">W / ▲ / SPACE</kbd> Double Jump & Stomp</span>
+                        <span class="bg-[#0d1117] px-2 py-1 rounded border border-[#30363d]"><kbd class="text-white font-bold">S / ▼</kbd> Drop / Slam</span>
+                        <span class="bg-[#0d1117] px-2 py-1 rounded border border-[#30363d]"><kbd class="text-[#3fb950] font-bold">J / Z / X / CLICK</kbd> LGTM Hammer</span>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+                        <button id="btn-start" class="btn-gh-green w-full sm:w-auto px-7 py-3.5 rounded-lg text-white font-bold text-sm sm:text-base tracking-wide cursor-pointer">
+                            🚀 START CODE REVIEW
+                        </button>
+                        <button id="btn-share-start" class="btn-gh-secondary w-full sm:w-auto px-5 py-3.5 rounded-lg text-[#58a6ff] font-semibold text-xs sm:text-sm cursor-pointer">
+                            🔗 Share Game Link
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- GAME OVER SCREEN OVERLAY -->
+            <div id="gameover-screen" class="hidden absolute inset-0 bg-[#0d1117]/92 backdrop-blur-md z-30 flex flex-col items-center justify-center p-4 overflow-y-auto">
+                <div class="max-w-xl w-full bg-[#161b22] border-2 border-[#da3633] rounded-xl p-5 sm:p-6 shadow-2xl text-center">
+                    <div class="inline-block px-3 py-1 rounded-full bg-[#da3633]/20 border border-[#da3633] text-[#f85149] text-xs font-bold mb-2">
+                        ⚠️ REPO ABANDONED — TOO MANY STALE PRs!
+                    </div>
+                    
+                    <h2 class="arcade-font text-xl sm:text-2xl text-[#f85149] mb-1.5 leading-relaxed">
+                        GAME OVER
+                    </h2>
+                    <p class="text-xs text-[#8b949e] mb-4">
+                        5 unreviewed Pull Requests slipped past you into the Stale PR Graveyard.
+                    </p>
+
+                    <!-- Tombstones of the Exact PRs that Slipped Past -->
+                    <div class="bg-[#0d1117] border border-[#30363d] rounded-lg p-3 mb-4 text-left">
+                        <div class="text-[11px] font-bold text-[#f85149] mb-2 flex items-center justify-between">
+                            <span>🪦 STALE PR GRAVEYARD (THE ONES THAT GOT AWAY):</span>
+                            <span>5 / 5</span>
+                        </div>
+                        <div id="gameover-tombstone-list" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                            <!-- Populated dynamically on Game Over -->
+                        </div>
+                    </div>
+
+                    <!-- Performance Stats Grid -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5 text-xs">
+                        <div class="bg-[#0d1117] p-2.5 rounded border border-[#30363d]">
+                            <div class="text-[#8b949e] text-[10px]">Final Score</div>
+                            <div id="stat-score" class="text-base font-bold text-white">0</div>
+                        </div>
+                        <div class="bg-[#0d1117] p-2.5 rounded border border-[#30363d]">
+                            <div class="text-[#8b949e] text-[10px]">PRs Squashed</div>
+                            <div id="stat-merged" class="text-base font-bold text-[#3fb950]">0</div>
+                        </div>
+                        <div class="bg-[#0d1117] p-2.5 rounded border border-[#30363d]">
+                            <div class="text-[#8b949e] text-[10px]">Lines Deleted</div>
+                            <div id="stat-deleted" class="text-base font-bold text-[#f85149]">-0</div>
+                        </div>
+                        <div class="bg-[#0d1117] p-2.5 rounded border border-[#30363d]">
+                            <div class="text-[#8b949e] text-[10px]">Best Combo</div>
+                            <div id="stat-combo" class="text-base font-bold text-[#d2a8ff]">1x</div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+                        <button id="btn-restart" class="btn-gh-green w-full sm:w-auto px-6 py-3 rounded-lg text-white font-bold text-sm cursor-pointer">
+                            🔄 PLAY AGAIN (git reset --hard)
+                        </button>
+                        <button id="btn-share-over" class="btn-gh-secondary w-full sm:w-auto px-4 py-3 rounded-lg text-[#58a6ff] font-semibold text-xs sm:text-sm cursor-pointer">
+                            🏆 Share Challenge Link
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile / Touch On-Screen Arcade Controls -->
+        <div id="mobile-controls" class="md:hidden flex items-center justify-between px-3 py-2.5 bg-[#161b22] border-t border-[#30363d] z-20 shrink-0">
+            <div class="flex items-center gap-2">
+                <button id="touch-left" class="touch-btn w-12 h-12 rounded-xl flex items-center justify-center text-lg font-bold text-white">◀</button>
+                <button id="touch-right" class="touch-btn w-12 h-12 rounded-xl flex items-center justify-center text-lg font-bold text-white">▶</button>
+                <button id="touch-down" class="touch-btn w-12 h-12 rounded-xl flex items-center justify-center text-xs font-bold text-[#8b949e]">▼</button>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="touch-jump" class="touch-btn px-3.5 h-12 rounded-xl flex items-center justify-center text-xs font-bold text-[#58a6ff]">JUMP</button>
+                <button id="touch-smash" class="touch-btn-smash px-4 h-12 rounded-xl flex items-center justify-center text-xs font-bold text-white tracking-wider">🔨 LGTM!</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * PR CRUSHER: MERGE MAYHEM
+         * Complete Left-to-Right Side-Scrolling GitHub Platformer
+         * Features:
+         * - Procedural endless codebase platform generation with smooth camera tracking
+         * - Coyote time, jump buffering, double jump, drop-through platforms, and air squash-slam
+         * - Multi-eyed PR Monsters (Small Slimes, Medium Armored Beasts, Massive Monolith Bosses)
+         * - Comic-book Developer Speech Bubbles ("LGTM!", "NIT: FIX INDENT!", etc.) + Web Audio Synth
+         * - Left-edge Stale PR Graveyard where uncrushed PRs accumulate tombstones
+         */
+
+        // ==========================================
+        // 1. RETRO WEB AUDIO CHIPTUNE SYNTHESIZER
+        // ==========================================
+        class RetroSynth {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            playTone(freq, type, duration, vol = 0.1, endFreq = null, delay = 0) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const startTime = this.ctx.currentTime + delay;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, startTime);
+                if (endFreq) {
+                    osc.frequency.exponentialRampToValueAtTime(endFreq, startTime + duration);
+                }
+
+                gain.gain.setValueAtTime(vol, startTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(startTime);
+                osc.stop(startTime + duration);
+            }
+
+            jump(isDouble = false) {
+                this.playTone(isDouble ? 300 : 210, 'square', 0.14, 0.08, isDouble ? 620 : 460);
+            }
+
+            hammerWhack() {
+                this.playTone(190, 'triangle', 0.09, 0.1, 75);
+            }
+
+            stompBounce() {
+                this.playTone(260, 'sine', 0.12, 0.12, 540);
+            }
+
+            speechBlip() {
+                const pitch = 520 + Math.random() * 180;
+                this.playTone(pitch, 'square', 0.045, 0.05, pitch * 1.2);
+            }
+
+            armorClang() {
+                this.playTone(340, 'sawtooth', 0.07, 0.11, 160);
+                this.playTone(510, 'square', 0.05, 0.07, 420, 0.025);
+            }
+
+            monsterSquish() {
+                this.playTone(440, 'square', 0.08, 0.1, null, 0);
+                this.playTone(554.37, 'square', 0.08, 0.1, null, 0.055);
+                this.playTone(659.25, 'square', 0.14, 0.11, null, 0.11);
+            }
+
+            powerupChime() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+                    this.playTone(freq, 'sine', 0.11, 0.11, null, i * 0.055);
+                });
+            }
+
+            playerHurt() {
+                this.playTone(180, 'sawtooth', 0.22, 0.14, 70);
+            }
+
+            graveThud() {
+                this.playTone(145, 'sawtooth', 0.2, 0.15, 65);
+                this.playTone(95, 'triangle', 0.28, 0.18, 45, 0.08);
+            }
+
+            gameOverJingle() {
+                const notes = [329.63, 311.13, 293.66, 261.63];
+                notes.forEach((n, idx) => {
+                    this.playTone(n, 'sawtooth', 0.24, 0.13, n * 0.92, idx * 0.19);
+                });
+            }
+        }
+
+        const sfx = new RetroSynth();
+
+        // ==========================================
+        // 2. SATIRICAL GITHUB DATA & DEVELOPER SHOUTS
+        // ==========================================
+        const SMALL_PR_DATA = [
+            { title: "typo fix", add: 2, del: 1 },
+            { title: "bump lodash", add: 3, del: 3 },
+            { title: "1 line CSS", add: 1, del: 1 },
+            { title: "rm console.log", add: 0, del: 2 },
+            { title: "fix semicolon", add: 1, del: 1 },
+            { title: "update README", add: 4, del: 1 }
+        ];
+
+        const MEDIUM_PR_DATA = [
+            { title: "refactor auth", add: 340, del: 120 },
+            { title: "add dark mode", add: 285, del: 64 },
+            { title: "quick hotfix", add: 148, del: 92 },
+            { title: "upgrade React", add: 510, del: 430 },
+            { title: "fix race cond.", add: 190, del: 88 }
+        ];
+
+        const BOSS_PR_DATA = [
+            { title: "MONOLITH REWRITE", add: 14820, del: 9401 },
+            { title: "WIP: DO NOT MERGE", add: 8940, del: 3120 },
+            { title: "142 files changed", add: 19402, del: 11205 },
+            { title: "Rust migration", add: 22100, del: 18400 }
+        ];
+
+        const DEV_HIT_SHOUTS = [
+            "LGTM!",
+            "NIT: FIX INDENT!",
+            "WORKS ON MY MACHINE!",
+            "SHIP IT!",
+            "SQUASH & MERGE!",
+            "REBASE THIS!",
+            "WHERE ARE THE TESTS?!",
+            "APPROVED!",
+            "NO MERGE CONFLICTS!",
+            "CI PASSED!"
+        ];
+
+        const DEV_DAMAGE_SHOUTS = [
+            "LINTER FAILED!",
+            "404 BRAIN NOT FOUND!",
+            "FLAKY TEST!",
+            "MERGE CONFLICT!",
+            "SEGFAULT!!"
+        ];
+
+        const POWERUP_CATALOG = [
+            { type: 'espresso', icon: '☕', name: 'ESPRESSO SHOT', color: '#f0883e', shout: 'CAFFEINE OVERDRIVE!' },
+            { type: 'ci_green', icon: '✅', name: 'CI GREEN CHECK', color: '#3fb950', shout: 'CI GREEN! CLOSED STALE PR!' },
+            { type: 'force_push', icon: '💥', name: 'FORCE PUSH', color: '#f85149', shout: 'GIT PUSH --FORCE!!' }
+        ];
+
+        // ==========================================
+        // 3. CANVAS & WORLD STATE
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = 960;
+        let height = 560;
+        let floorY = 500;
+
+        const keys = {
+            left: false,
+            right: false,
+            up: false,
+            down: false,
+            smash: false
+        };
+
+        let highScore = 0;
+        try {
+            highScore = parseInt(localStorage.getItem('pr_crusher_mayhem_hi') || '0', 10);
+        } catch (e) {
+            highScore = 0;
+        }
+
+        const state = {
+            running: false,
+            gameOver: false,
+            cameraX: 0,
+            distanceMeters: 0,
+            score: 0,
+            mergedCount: 0,
+            linesDeleted: 0,
+            combo: 1,
+            bestCombo: 1,
+            comboTimer: 0,
+            graveyard: [], // Array of { id, title, add, del }
+            maxGraveyard: 5,
+            nextPrNumber: 42,
+            generatedUntilX: 0,
+            spawnTimer: 1.5,
+            bossCounter: 0,
+            screenShake: 0,
+            hitStop: 0,
+            time: 0
+        };
+
+        // Player (Caffeinated Senior Dev)
+        const player = {
+            x: 240,
+            y: 350,
+            w: 34,
+            h: 46,
+            vx: 0,
+            vy: 0,
+            facing: 1,
+            grounded: false,
+            coyoteTimer: 0,
+            jumpBufferTimer: 0,
+            jumpsLeft: 2,
+            dropThroughTimer: 0,
+            isSlamming: false,
+            swingTimer: 0,
+            swingCooldown: 0,
+            swingDuration: 0.22,
+            invulnTimer: 0,
+            espressoTimer: 0,
+            // Comic Speech Bubble state
+            speechText: '',
+            speechTimer: 0,
+            speechIsError: false
+        };
+
+        let platforms = [];
+        let monsters = [];
+        let projectiles = [];
+        let powerups = [];
+        let particles = [];
+        let floatingTexts = [];
+        let bgCommitNodes = [];
+
+        // ==========================================
+        // 4. RESPONSIVE RESIZING & PROCEDURAL LEVEL GEN
+        // ==========================================
+        function resizeCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            if (!wrapper) return;
+            const rect = wrapper.getBoundingClientRect();
+            const oldFloorY = floorY;
+            width = Math.max(320, rect.width);
+            height = Math.max(360, rect.height);
+            canvas.width = width;
+            canvas.height = height;
+            floorY = height - 56;
+
+            if (oldFloorY && platforms.length > 0) {
+                const deltaY = floorY - oldFloorY;
+                player.y += deltaY;
+                platforms.forEach(p => p.y += deltaY);
+                monsters.forEach(m => m.y += deltaY);
+                powerups.forEach(pw => pw.y += deltaY);
+            }
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        function generateWorldAhead(targetX) {
+            const chunkWidth = 420;
+            while (state.generatedUntilX < targetX) {
+                const startX = state.generatedUntilX;
+                const chunkIndex = Math.floor(startX / chunkWidth);
+
+                // Generate multi-tiered codebase platforms for this chunk
+                const tier1Y = floorY - Math.min(115, height * 0.22);
+                const tier2Y = floorY - Math.min(220, height * 0.42);
+                const tier3Y = floorY - Math.min(315, height * 0.60);
+
+                // Lower tier code diff ledge
+                const p1W = 140 + (chunkIndex % 3) * 35;
+                const p1X = startX + 30 + ((chunkIndex * 47) % 70);
+                platforms.push({
+                    x: p1X,
+                    y: tier1Y,
+                    w: p1W,
+                    h: 18,
+                    style: chunkIndex % 2 === 0 ? 'diff_green' : 'code_block',
+                    label: chunkIndex % 2 === 0 ? '@@ -12,4 +12,9 @@' : 'async function merge()'
+                });
+
+                // Mid tier CI pipeline bridge
+                if (chunkIndex % 2 === 1 || chunkIndex > 1) {
+                    const p2W = 135 + ((chunkIndex * 29) % 50);
+                    const p2X = startX + 210 + ((chunkIndex * 31) % 60);
+                    platforms.push({
+                        x: p2X,
+                        y: tier2Y,
+                        w: p2W,
+                        h: 18,
+                        style: 'ci_bridge',
+                        label: 'CI: build & test ✓'
+                    });
+                }
+
+                // High tier comment thread platform every 2nd chunk
+                if (chunkIndex % 2 === 0 && chunkIndex > 0) {
+                    platforms.push({
+                        x: startX + 120,
+                        y: tier3Y,
+                        w: 150,
+                        h: 18,
+                        style: 'comment_thread',
+                        label: '💬 Review Thread (3)'
+                    });
+                }
+
+                // Spawn a Powerup occasionally on elevated platforms
+                if (chunkIndex > 0 && chunkIndex % 4 === 0) {
+                    const pType = POWERUP_CATALOG[Math.floor(Math.random() * POWERUP_CATALOG.length)];
+                    powerups.push({
+                        ...pType,
+                        x: p1X + p1W / 2 - 15,
+                        y: tier1Y - 38,
+                        w: 30,
+                        h: 30,
+                        bobPhase: Math.random() * Math.PI * 2
+                    });
+                }
+
+                // Parallax commit graph node
+                bgCommitNodes.push({
+                    x: startX + 180,
+                    y: 70 + (chunkIndex % 4) * 55,
+                    branch: chunkIndex % 3,
+                    hash: Math.random().toString(16).substring(2, 9)
+                });
+
+                state.generatedUntilX += chunkWidth;
+            }
+
+            // Prune platforms & background nodes far behind camera
+            const pruneX = state.cameraX - 500;
+            platforms = platforms.filter(p => p.x + p.w > pruneX);
+            bgCommitNodes = bgCommitNodes.filter(n => n.x > pruneX);
+        }
+
+        // ==========================================
+        // 5. DEVELOPER SPEECH BUBBLES & SHOUTS
+        // ==========================================
+        function triggerDevShout(customText = null, isError = false) {
+            const pool = isError ? DEV_DAMAGE_SHOUTS : DEV_HIT_SHOUTS;
+            player.speechText = customText || pool[Math.floor(Math.random() * pool.length)];
+            player.speechTimer = 1.45;
+            player.speechIsError = isError;
+            sfx.speechBlip();
+        }
+
+        // ==========================================
+        // 6. PR MONSTER SPAWNING & COMBAT
+        // ==========================================
+        function spawnPRMonster() {
+            state.bossCounter++;
+            const prNum = state.nextPrNumber++;
+
+            // Determine Monster Tier: Boss every 7th spawn (after initial warmup), Medium, or Small
+            let tier = 'small';
+            if (state.mergedCount >= 5 && state.bossCounter % 7 === 0) {
+                tier = 'boss';
+            } else if (state.mergedCount >= 2 && Math.random() < 0.42) {
+                tier = 'medium';
+            }
+
+            const spawnX = state.cameraX + width + 40;
+            // Spawn either on floor or on an elevated platform ahead
+            let spawnY = floorY - 40;
+            const aheadPlats = platforms.filter(p => p.x > state.cameraX + width * 0.65 && p.x < spawnX + 120);
+            if (aheadPlats.length > 0 && tier !== 'boss' && Math.random() < 0.45) {
+                const chosen = aheadPlats[Math.floor(Math.random() * aheadPlats.length)];
+                spawnY = chosen.y - 45;
+            }
+
+            if (tier === 'small') {
+                const tpl = SMALL_PR_DATA[Math.floor(Math.random() * SMALL_PR_DATA.length)];
+                monsters.push({
+                    id: prNum,
+                    tier: 'small',
+                    title: tpl.title,
+                    add: tpl.add,
+                    del: tpl.del,
+                    hp: 1,
+                    maxHp: 1,
+                    x: spawnX,
+                    y: spawnY,
+                    w: 58,
+                    h: 36,
+                    vx: -(95 + Math.random() * 45 + Math.min(80, state.mergedCount * 2)),
+                    vy: 0,
+                    baseSpeed: 105 + Math.min(75, state.mergedCount * 2),
+                    scoreVal: 100,
+                    flashTimer: 0,
+                    shootTimer: 999,
+                    animPhase: Math.random() * 6
+                });
+            } else if (tier === 'medium') {
+                const tpl = MEDIUM_PR_DATA[Math.floor(Math.random() * MEDIUM_PR_DATA.length)];
+                monsters.push({
+                    id: prNum,
+                    tier: 'medium',
+                    title: tpl.title,
+                    add: tpl.add,
+                    del: tpl.del,
+                    hp: 3,
+                    maxHp: 3,
+                    x: spawnX,
+                    y: spawnY - 12,
+                    w: 78,
+                    h: 50,
+                    vx: -(72 + Math.random() * 25),
+                    vy: 0,
+                    baseSpeed: 78,
+                    scoreVal: 350,
+                    flashTimer: 0,
+                    shootTimer: 999,
+                    animPhase: Math.random() * 6
+                });
+            } else {
+                // MASSIVE BOSS PR MONSTER
+                const tpl = BOSS_PR_DATA[Math.floor(Math.random() * BOSS_PR_DATA.length)];
+                monsters.push({
+                    id: prNum,
+                    tier: 'boss',
+                    title: tpl.title,
+                    add: tpl.add,
+                    del: tpl.del,
+                    hp: 6,
+                    maxHp: 6,
+                    x: spawnX,
+                    y: floorY - 84,
+                    w: 112,
+                    h: 84,
+                    vx: -48,
+                    vy: 0,
+                    baseSpeed: 48,
+                    scoreVal: 1200,
+                    flashTimer: 0,
+                    shootTimer: 2.2,
+                    animPhase: 0
+                });
+                addFloatingText(state.cameraX + width - 160, 95, `⚠️ BOSS PR #${prNum} APPROACHING!`, '#f85149', 1.15);
+            }
+        }
+
+        function triggerHammerAttack() {
+            if (!state.running || state.gameOver) return;
+            if (player.swingCooldown > 0) return;
+
+            const isEspresso = player.espressoTimer > 0;
+            player.swingTimer = isEspresso ? 0.15 : 0.22;
+            player.swingCooldown = isEspresso ? 0.14 : 0.25;
+            sfx.hammerWhack();
+
+            const reach = isEspresso ? 92 : 76;
+            const hitbox = {
+                x: player.facing === 1 ? player.x + player.w - 6 : player.x - reach + 6,
+                y: player.y - 14,
+                w: reach,
+                h: player.h + 22
+            };
+
+            // Deflect/destroy enemy projectiles
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                if (rectIntersect(hitbox, projectiles[i])) {
+                    spawnParticles(projectiles[i].x, projectiles[i].y, 6, '#3fb950', '✓');
+                    projectiles.splice(i, 1);
+                    triggerDevShout("CONFLICT RESOLVED!", false);
+                }
+            }
+
+            // Strike PR monsters
+            for (let i = monsters.length - 1; i >= 0; i--) {
+                const m = monsters[i];
+                if (rectIntersect(hitbox, m)) {
+                    damageMonster(i, isEspresso ? 2 : 1, player.facing);
+                }
+            }
+        }
+
+        function damageMonster(index, dmg, knockDir = 1) {
+            const m = monsters[index];
+            m.hp -= dmg;
+            m.flashTimer = 0.14;
+            m.vx = knockDir * 190;
+            m.vy = -165;
+
+            if (m.hp <= 0) {
+                // Monster Squashed & Merged!
+                monsters.splice(index, 1);
+                sfx.monsterSquish();
+
+                state.comboTimer = 3.2;
+                const points = m.scoreVal * state.combo;
+                state.score += points;
+                state.mergedCount++;
+                state.linesDeleted += m.del;
+                state.combo = Math.min(10, state.combo + 1);
+                if (state.combo > state.bestCombo) state.bestCombo = state.combo;
+
+                state.screenShake = m.tier === 'boss' ? 14 : (m.tier === 'medium' ? 8 : 5);
+                state.hitStop = m.tier === 'boss' ? 0.055 : 0.025;
+
+                triggerDevShout(null, false);
+                addFloatingText(m.x + m.w / 2, m.y - 10, `MERGED #${m.id}! +${points}`, '#3fb950', m.tier === 'boss' ? 1.25 : 1.0);
+                spawnParticles(m.x + m.w / 2, m.y + m.h / 2, m.tier === 'boss' ? 22 : 11, '#3fb950', '-');
+                updateHUD();
+            } else {
+                // Multi-hit Armor Crack
+                sfx.armorClang();
+                state.screenShake = 5;
+                state.hitStop = 0.025;
+                triggerDevShout(null, false);
+                addFloatingText(m.x + m.w / 2, m.y - 10, `CRACK! (${m.hp}/${m.maxHp} HP)`, '#f0883e', 0.95);
+                spawnParticles(m.x + m.w / 2, m.y + m.h / 2, 7, '#f0883e', '+');
+            }
+        }
+
+        function applyPowerup(pw) {
+            sfx.powerupChime();
+            triggerDevShout(pw.shout, false);
+            addFloatingText(pw.x + 15, pw.y - 12, `${pw.icon} ${pw.name}!`, pw.color, 1.1);
+
+            if (pw.type === 'espresso') {
+                player.espressoTimer = 8.5;
+            } else if (pw.type === 'ci_green') {
+                projectiles = [];
+                if (state.graveyard.length > 0) {
+                    const rescued = state.graveyard.pop();
+                    addFloatingText(player.x, player.y - 45, `RESCUED #${rescued.id} FROM GRAVEYARD!`, '#3fb950', 1.05);
+                } else {
+                    state.score += 300;
+                }
+            } else if (pw.type === 'force_push') {
+                state.screenShake = 18;
+                projectiles = [];
+                while (monsters.length > 0) {
+                    damageMonster(monsters.length - 1, 99, 1);
+                }
+            }
+            updateHUD();
+        }
+
+        function sendMonsterToGraveyard(m) {
+            sfx.graveThud();
+            state.graveyard.push({
+                id: m.id,
+                title: m.title,
+                add: m.add,
+                del: m.del
+            });
+            state.combo = 1;
+            state.screenShake = 11;
+
+            triggerDevShout("STALE PR SLIPPED BY!!", true);
+            addFloatingText(
+                state.cameraX + 125,
+                floorY - 65,
+                `🪦 RIP #${m.id}: ${m.title}`,
+                '#f85149',
+                1.05
+            );
+            updateHUD();
+
+            if (state.graveyard.length >= state.maxGraveyard) {
+                triggerGameOver();
+            }
+        }
+
+        // ==========================================
+        // 7. PLATFORMER PHYSICS & UPDATE LOOP
+        // ==========================================
+        function rectIntersect(a, b) {
+            return (
+                a.x < b.x + b.w &&
+                a.x + a.w > b.x &&
+                a.y < b.y + b.h &&
+                a.y + a.h > b.y
+            );
+        }
+
+        function spawnParticles(x, y, count, color, char) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x,
+                    y,
+                    vx: (Math.random() - 0.5) * 320,
+                    vy: -100 - Math.random() * 240,
+                    color,
+                    char,
+                    life: 0.6 + Math.random() * 0.35
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color = '#3fb950', scale = 1) {
+            floatingTexts.push({
+                x,
+                y,
+                text,
+                color,
+                scale,
+                vy: -52,
+                life: 1.15
+            });
+        }
+
+        function update(dt) {
+            if (!state.running || state.gameOver) return;
+
+            if (state.hitStop > 0) {
+                state.hitStop -= dt;
+                return;
+            }
+
+            state.time += dt;
+
+            if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - dt * 45);
+            if (player.speechTimer > 0) player.speechTimer = Math.max(0, player.speechTimer - dt);
+            if (player.swingTimer > 0) player.swingTimer = Math.max(0, player.swingTimer - dt);
+            if (player.swingCooldown > 0) player.swingCooldown = Math.max(0, player.swingCooldown - dt);
+            if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+            if (player.espressoTimer > 0) player.espressoTimer = Math.max(0, player.espressoTimer - dt);
+            if (player.dropThroughTimer > 0) player.dropThroughTimer = Math.max(0, player.dropThroughTimer - dt);
+
+            if (state.combo > 1) {
+                state.comboTimer -= dt;
+                if (state.comboTimer <= 0) {
+                    state.combo = 1;
+                    updateHUD();
+                }
+            }
+
+            // Coyote Time & Jump Buffer
+            if (player.grounded) {
+                player.coyoteTimer = 0.11;
+            } else {
+                player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+            }
+
+            if (player.jumpBufferTimer > 0) {
+                player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
+                if (player.coyoteTimer > 0 || player.jumpsLeft > 0) {
+                    executeJump();
+                }
+            }
+
+            // --- Horizontal Player Movement ---
+            const maxSpeed = player.espressoTimer > 0 ? 440 : 310;
+            const accel = player.grounded ? 2600 : 1800;
+            if (keys.left) {
+                player.vx = Math.max(-maxSpeed, player.vx - accel * dt);
+                player.facing = -1;
+            } else if (keys.right) {
+                player.vx = Math.min(maxSpeed, player.vx + accel * dt);
+                player.facing = 1;
+            } else {
+                player.vx *= Math.pow(0.001, dt);
+                if (Math.abs(player.vx) < 8) player.vx = 0;
+            }
+
+            // --- Vertical Player Movement & Gravity ---
+            const prevY = player.y;
+            const gravity = player.isSlamming ? 2600 : 1320;
+            player.vy += gravity * dt;
+            player.x += player.vx * dt;
+            player.y += player.vy * dt;
+
+            // Left boundary: Don't let player fall behind the Stale PR Graveyard edge
+            const minPlayerX = state.cameraX + 46;
+            if (player.x < minPlayerX) {
+                player.x = minPlayerX;
+                if (player.vx < 0) player.vx = 0;
+            }
+
+            // Ground & One-Way Platform Collisions
+            player.grounded = false;
+
+            // 1. Main Bottom Codebase Floor
+            if (player.y + player.h >= floorY) {
+                player.y = floorY - player.h;
+                if (player.isSlamming) {
+                    state.screenShake = 7;
+                    spawnParticles(player.x + player.w / 2, floorY, 6, '#58a6ff', '=');
+                }
+                player.vy = 0;
+                player.grounded = true;
+                player.isSlamming = false;
+                player.jumpsLeft = 2;
+            }
+
+            // 2. Elevated One-Way Platforms (when falling & not dropping through)
+            if (!player.grounded && player.vy >= 0 && player.dropThroughTimer <= 0) {
+                for (const plat of platforms) {
+                    const wasAbove = prevY + player.h <= plat.y + 10;
+                    const nowOn = player.y + player.h >= plat.y && player.y + player.h <= plat.y + plat.h + 14;
+                    const withinX = player.x + player.w - 6 > plat.x && player.x + 6 < plat.x + plat.w;
+                    if (wasAbove && nowOn && withinX) {
+                        player.y = plat.y - player.h;
+                        player.vy = 0;
+                        player.grounded = true;
+                        player.isSlamming = false;
+                        player.jumpsLeft = 2;
+                        break;
+                    }
+                }
+            }
+
+            // --- Smooth Left-to-Right Camera Tracking ---
+            // Camera scrolls smoothly forward when player runs past 36% of screen width, plus gentle auto-advance
+            const targetCamX = Math.max(state.cameraX + 18 * dt, player.x - width * 0.35);
+            state.cameraX += (targetCamX - state.cameraX) * Math.min(1, dt * 8);
+            state.distanceMeters = Math.floor(state.cameraX / 32);
+
+            // Generate endless platforms ahead of camera
+            generateWorldAhead(state.cameraX + width * 1.8);
+
+            // --- Spawn PR Monsters ---
+            const spawnRate = Math.max(0.95, 2.25 - state.mergedCount * 0.025);
+            state.spawnTimer -= dt;
+            if (state.spawnTimer <= 0) {
+                state.spawnTimer = spawnRate;
+                spawnPRMonster();
+            }
+
+            // --- Update PR Monsters ---
+            const graveyardBoundaryX = state.cameraX + 38;
+
+            for (let i = monsters.length - 1; i >= 0; i--) {
+                const m = monsters[i];
+                m.animPhase += dt * 8;
+                if (m.flashTimer > 0) m.flashTimer -= dt;
+
+                // Gravity & Horizontal March
+                const prevMY = m.y;
+                m.vy += 1100 * dt;
+                m.vx += (-m.baseSpeed - m.vx) * Math.min(1, dt * 4.5);
+                m.x += m.vx * dt;
+                m.y += m.vy * dt;
+
+                // Floor collision
+                if (m.y + m.h >= floorY) {
+                    m.y = floorY - m.h;
+                    m.vy = 0;
+                } else {
+                    // Platform collision for monsters
+                    for (const plat of platforms) {
+                        const wasAbove = prevMY + m.h <= plat.y + 10;
+                        const nowOn = m.y + m.h >= plat.y && m.y + m.h <= plat.y + plat.h + 14;
+                        const withinX = m.x + m.w - 8 > plat.x && m.x + 8 < plat.x + plat.w;
+                        if (wasAbove && nowOn && withinX && m.vy >= 0) {
+                            m.y = plat.y - m.h;
+                            m.vy = 0;
+                            break;
+                        }
+                    }
+                }
+
+                // Boss PR Monster Ranged Attack ("Merge Conflict!" orb)
+                if (m.tier === 'boss') {
+                    m.shootTimer -= dt;
+                    if (m.shootTimer <= 0 && m.x < state.cameraX + width - 30) {
+                        m.shootTimer = 2.7;
+                        projectiles.push({
+                            x: m.x,
+                            y: m.y + m.h * 0.45,
+                            w: 22,
+                            h: 22,
+                            vx: -235,
+                            vy: -130,
+                            label: '⚡CONFLICT'
+                        });
+                    }
+                }
+
+                // Check if Monster entered the Stale PR Graveyard on the far left!
+                if (m.x + m.w * 0.45 <= graveyardBoundaryX) {
+                    monsters.splice(i, 1);
+                    sendMonsterToGraveyard(m);
+                    continue;
+                }
+
+                // Player vs Monster Collision (Mario-style Stomp vs Knockback)
+                if (rectIntersect(player, m)) {
+                    const isStomp = player.vy > 40 && (prevY + player.h) <= (m.y + m.h * 0.55);
+                    if (isStomp) {
+                        // Bounce off monster head!
+                        player.vy = -440;
+                        player.jumpsLeft = 2;
+                        player.isSlamming = false;
+                        sfx.stompBounce();
+                        damageMonster(i, player.espressoTimer > 0 ? 2 : 1, 1);
+                    } else if (player.invulnTimer <= 0) {
+                        // Monster bumps player back & triggers developer error shout
+                        player.invulnTimer = 1.1;
+                        player.vx = -260;
+                        player.vy = -260;
+                        state.combo = 1;
+                        state.screenShake = 7;
+                        sfx.playerHurt();
+                        triggerDevShout(null, true);
+                        updateHUD();
+                    }
+                }
+            }
+
+            // --- Update Boss Projectiles ---
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const proj = projectiles[i];
+                proj.vy += 320 * dt;
+                proj.x += proj.vx * dt;
+                proj.y += proj.vy * dt;
+                if (proj.y + proj.h >= floorY) {
+                    proj.y = floorY - proj.h;
+                    proj.vy = -210;
+                }
+                if (proj.x < state.cameraX - 40) {
+                    projectiles.splice(i, 1);
+                    continue;
+                }
+                if (rectIntersect(player, proj) && player.invulnTimer <= 0) {
+                    projectiles.splice(i, 1);
+                    player.invulnTimer = 1.0;
+                    player.vx = -220;
+                    player.vy = -220;
+                    sfx.playerHurt();
+                    triggerDevShout("MERGE CONFLICT!!", true);
+                }
+            }
+
+            // --- Update Powerups ---
+            for (let i = powerups.length - 1; i >= 0; i--) {
+                const pw = powerups[i];
+                pw.bobPhase += dt * 4.5;
+                if (pw.x + pw.w < state.cameraX - 50) {
+                    powerups.splice(i, 1);
+                    continue;
+                }
+                if (rectIntersect(player, pw)) {
+                    powerups.splice(i, 1);
+                    applyPowerup(pw);
+                }
+            }
+
+            // --- Update Particles & Floating Text ---
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.vy += 680 * dt;
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.life -= dt;
+                if (pt.life <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            updateBuffHUD();
+        }
+
+        function executeJump() {
+            const isDouble = player.coyoteTimer <= 0;
+            if (isDouble && player.jumpsLeft <= 0) return;
+
+            const jumpPower = player.espressoTimer > 0 ? 550 : 495;
+            player.vy = -jumpPower;
+            player.grounded = false;
+            player.coyoteTimer = 0;
+            player.jumpBufferTimer = 0;
+            player.isSlamming = false;
+            if (isDouble) {
+                player.jumpsLeft = 0;
+            } else {
+                player.jumpsLeft = 1;
+            }
+            sfx.jump(isDouble);
+            spawnParticles(player.x + player.w / 2, player.y + player.h, 3, '#8b949e', '·');
+        }
+
+        function handleDownAction() {
+            if (!state.running || state.gameOver) return;
+            if (player.grounded && player.y + player.h < floorY - 5) {
+                // Drop through elevated one-way platform
+                player.dropThroughTimer = 0.22;
+                player.grounded = false;
+                player.y += 4;
+            } else if (!player.grounded && !player.isSlamming) {
+                // Fast Squash-Slam downward onto PR monsters
+                player.isSlamming = true;
+                player.vy = 680;
+            }
+        }
+
+        // ==========================================
+        // 8. RENDER ENGINE (GITHUB DARK MODE + COMIC BUBBLES)
+        // ==========================================
+        function draw() {
+            ctx.save();
+
+            // Screen Shake
+            if (state.screenShake > 0) {
+                ctx.translate(
+                    (Math.random() - 0.5) * state.screenShake,
+                    (Math.random() - 0.5) * state.screenShake
+                );
+            }
+
+            // 1. GitHub Dark Mode Background (#0d1117)
+            ctx.fillStyle = '#0d1117';
+            ctx.fillRect(0, 0, width, height);
+
+            // Parallax Git Commit Graph & Code Grid
+            drawParallaxGitBackground();
+
+            // --- WORLD SPACE (Translated by -cameraX) ---
+            ctx.save();
+            ctx.translate(-state.cameraX, 0);
+
+            // 2. Elevated Codebase Platforms
+            for (const plat of platforms) {
+                if (plat.x + plat.w < state.cameraX - 40 || plat.x > state.cameraX + width + 40) continue;
+                drawCodePlatform(plat);
+            }
+
+            // 3. Main Bottom Codebase Floor
+            ctx.fillStyle = '#161b22';
+            ctx.fillRect(state.cameraX - 20, floorY, width + 60, height - floorY);
+            ctx.fillStyle = '#238636';
+            ctx.fillRect(state.cameraX - 20, floorY, width + 60, 4);
+
+            // Floor Git Milestone Markers every 400px
+            const firstTick = Math.floor(state.cameraX / 400) * 400;
+            ctx.font = '10px "Fira Code", monospace';
+            ctx.fillStyle = '#484f58';
+            for (let tx = firstTick; tx < state.cameraX + width + 400; tx += 400) {
+                ctx.fillRect(tx, floorY + 4, 2, 10);
+                ctx.fillText(`commit ${Math.abs(tx / 400).toString(16).padStart(4, '0')}f8a ➔`, tx + 6, floorY + 24);
+            }
+
+            // 4. Powerups
+            for (const pw of powerups) {
+                const by = pw.y + Math.sin(pw.bobPhase) * 5;
+                ctx.beginPath();
+                ctx.arc(pw.x + 15, by + 15, 19, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(22, 27, 34, 0.92)';
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = pw.color;
+                ctx.stroke();
+
+                ctx.font = '18px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(pw.icon, pw.x + 15, by + 16);
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'alphabetic';
+            }
+
+            // 5. PR Monsters (Multi-Eyed Bug Beasts)
+            for (const m of monsters) {
+                drawPRMonster(m);
+            }
+
+            // 6. Boss Projectiles
+            for (const proj of projectiles) {
+                ctx.fillStyle = '#da3633';
+                roundRect(ctx, proj.x, proj.y, proj.w, proj.h, 6, true, false);
+                ctx.strokeStyle = '#ffa657';
+                ctx.lineWidth = 1.5;
+                roundRect(ctx, proj.x, proj.y, proj.w, proj.h, 6, false, true);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 11px "Fira Code", monospace';
+                ctx.fillText('⚡', proj.x + 5, proj.y + 15);
+            }
+
+            // 7. Player (Senior Developer) + Comic Speech Bubble
+            drawPlayer();
+            if (player.speechTimer > 0 && player.speechText) {
+                drawComicSpeechBubble(player.x + player.w / 2, player.y - 16, player.speechText, player.speechIsError);
+            }
+
+            // 8. Diff Particles & Floating Texts
+            for (const pt of particles) {
+                ctx.globalAlpha = Math.max(0, pt.life * 1.4);
+                ctx.fillStyle = pt.color;
+                ctx.font = 'bold 14px "Fira Code", monospace';
+                ctx.fillText(pt.char, pt.x, pt.y);
+            }
+            ctx.globalAlpha = 1;
+
+            for (const ft of floatingTexts) {
+                ctx.globalAlpha = Math.min(1, ft.life * 1.3);
+                ctx.fillStyle = ft.color;
+                ctx.font = `bold ${Math.round(13 * ft.scale)}px "Fira Code", monospace`;
+                ctx.textAlign = 'center';
+                ctx.fillText(ft.text, ft.x, ft.y);
+            }
+            ctx.textAlign = 'left';
+            ctx.globalAlpha = 1;
+
+            ctx.restore(); // End World Space
+
+            // --- SCREEN SPACE OVERLAYS ---
+            // 9. Left-Edge Stale PR Graveyard Zone (Visual Tombstones!)
+            drawLeftEdgeGraveyardZone();
+
+            ctx.restore();
+        }
+
+        function drawParallaxGitBackground() {
+            const parallaxX = state.cameraX * 0.25;
+            ctx.strokeStyle = 'rgba(48, 54, 61, 0.25)';
+            ctx.lineWidth = 1;
+
+            // Vertical subtle grid lines
+            const gridStep = 64;
+            const offsetGrid = -(parallaxX % gridStep);
+            for (let gx = offsetGrid; gx < width; gx += gridStep) {
+                ctx.beginPath();
+                ctx.moveTo(gx, 0);
+                ctx.lineTo(gx, floorY);
+                ctx.stroke();
+            }
+
+            // Git branch metro lines
+            const branchColors = ['rgba(63, 185, 80, 0.14)', 'rgba(88, 166, 255, 0.14)', 'rgba(137, 87, 229, 0.14)'];
+            for (let b = 0; b < 3; b++) {
+                const by = 85 + b * 65;
+                ctx.strokeStyle = branchColors[b];
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(0, by);
+                ctx.lineTo(width, by);
+                ctx.stroke();
+            }
+
+            // Commit dots
+            for (const node of bgCommitNodes) {
+                const sx = node.x - parallaxX;
+                if (sx < -40 || sx > width + 40) continue;
+                const sy = 85 + node.branch * 65;
+                ctx.fillStyle = branchColors[node.branch].replace('0.14', '0.45');
+                ctx.beginPath();
+                ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.font = '10px "Fira Code", monospace';
+                ctx.fillText(node.hash, sx + 9, sy + 3);
+            }
+        }
+
+        function drawCodePlatform(plat) {
+            ctx.fillStyle = '#161b22';
+            roundRect(ctx, plat.x, plat.y, plat.w, plat.h, 5, true, false);
+
+            let topAccent = '#58a6ff';
+            if (plat.style === 'diff_green') topAccent = '#3fb950';
+            else if (plat.style === 'comment_thread') topAccent = '#8957e5';
+
+            ctx.strokeStyle = '#30363d';
+            ctx.lineWidth = 1.5;
+            roundRect(ctx, plat.x, plat.y, plat.w, plat.h, 5, false, true);
+
+            ctx.fillStyle = topAccent;
+            ctx.fillRect(plat.x + 6, plat.y, plat.w - 12, 2.5);
+
+            ctx.fillStyle = '#8b949e';
+            ctx.font = '10px "Fira Code", monospace';
+            ctx.fillText(plat.label, plat.x + 8, plat.y + 13);
+        }
+
+        function drawPRMonster(m) {
+            const isFlashing = m.flashTimer > 0;
+            const bounce = Math.abs(Math.sin(m.animPhase)) * (m.tier === 'small' ? 4 : 3);
+
+            // Monster Body Colors by Tier
+            let bodyColor = '#238636'; // Small green slime
+            let borderColor = '#3fb950';
+            if (m.tier === 'medium') {
+                bodyColor = '#6e40c9'; // Medium purple armored beast
+                borderColor = '#f0883e';
+            } else if (m.tier === 'boss') {
+                bodyColor = '#8e1519'; // Massive crimson spaghetti monolith
+                borderColor = '#f85149';
+            }
+
+            if (isFlashing) bodyColor = '#ffffff';
+
+            const drawY = m.y + bounce;
+            const drawH = m.h - bounce;
+
+            // Spaghetti Tentacles / Monster Legs
+            ctx.strokeStyle = isFlashing ? '#ffffff' : borderColor;
+            ctx.lineWidth = m.tier === 'boss' ? 3.5 : 2.5;
+            const legCount = m.tier === 'boss' ? 6 : (m.tier === 'medium' ? 4 : 3);
+            for (let l = 0; l < legCount; l++) {
+                const lx = m.x + 10 + (l * (m.w - 20)) / Math.max(1, legCount - 1);
+                const wiggle = Math.sin(m.animPhase * 1.4 + l) * 5;
+                ctx.beginPath();
+                ctx.moveTo(lx, drawY + drawH - 4);
+                ctx.lineTo(lx + wiggle, m.y + m.h + 2);
+                ctx.stroke();
+            }
+
+            // Main Blob / Beast Chassis
+            ctx.fillStyle = bodyColor;
+            roundRect(ctx, m.x, drawY, m.w, drawH, m.tier === 'boss' ? 12 : 9, true, false);
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = m.tier === 'boss' ? 2.5 : 1.8;
+            roundRect(ctx, m.x, drawY, m.w, drawH, m.tier === 'boss' ? 12 : 9, false, true);
+
+            if (!isFlashing) {
+                // Multi-Eyed Bug Face (Looking Left toward player!)
+                const eyeCount = m.tier === 'boss' ? 4 : (m.tier === 'medium' ? 3 : 2);
+                for (let e = 0; e < eyeCount; e++) {
+                    const ex = m.x + 14 + e * 14;
+                    const ey = drawY + (m.tier === 'boss' ? 24 : 15) + (e % 2) * 3;
+                    const r = m.tier === 'boss' ? 6 : 4.5;
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(ex, ey, r, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Angry pupil looking left
+                    ctx.fillStyle = '#0d1117';
+                    ctx.beginPath();
+                    ctx.arc(ex - 1.8, ey, r * 0.48, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Floating GitHub PR Badge Tag right above the monster!
+                const badgeW = Math.max(m.w + 18, 96);
+                const badgeX = m.x + m.w / 2 - badgeW / 2;
+                const badgeY = drawY - 26;
+
+                ctx.fillStyle = 'rgba(13, 17, 23, 0.92)';
+                roundRect(ctx, badgeX, badgeY, badgeW, 21, 4, true, false);
+                ctx.strokeStyle = borderColor;
+                ctx.lineWidth = 1;
+                roundRect(ctx, badgeX, badgeY, badgeW, 21, 4, false, true);
+
+                ctx.font = 'bold 9px "Fira Code", monospace';
+                ctx.fillStyle = '#e6edf3';
+                ctx.fillText(`#${m.id}`, badgeX + 5, badgeY + 9);
+
+                ctx.fillStyle = '#3fb950';
+                const addTxt = `+${m.add}`;
+                ctx.fillText(addTxt, badgeX + 34, badgeY + 9);
+
+                ctx.fillStyle = '#f85149';
+                ctx.fillText(`-${m.del}`, badgeX + 38 + addTxt.length * 5.5, badgeY + 9);
+
+                // PR Title subtitle inside badge
+                ctx.fillStyle = '#8b949e';
+                ctx.font = '8px "Fira Code", monospace';
+                const shortTitle = m.title.length > 15 ? m.title.slice(0, 14) + '..' : m.title;
+                ctx.fillText(shortTitle, badgeX + 5, badgeY + 18);
+
+                // Shield / HP Bar for Medium & Boss PRs
+                if (m.maxHp > 1) {
+                    const barW = m.w - 16;
+                    const barX = m.x + 8;
+                    const barY = drawY + drawH - 9;
+                    ctx.fillStyle = '#0d1117';
+                    ctx.fillRect(barX, barY, barW, 5);
+                    ctx.fillStyle = m.tier === 'boss' ? '#f85149' : '#f0883e';
+                    ctx.fillRect(barX, barY, barW * (m.hp / m.maxHp), 5);
+                }
+            }
+        }
+
+        function drawPlayer() {
+            // Blink during invulnerability frames
+            if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 16) % 2 === 0) return;
+
+            const px = player.x;
+            const py = player.y;
+
+            // Espresso Speed Aura
+            if (player.espressoTimer > 0) {
+                ctx.strokeStyle = '#f0883e';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(px + player.w / 2, py + player.h / 2, 29, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // GitHub Blue Developer Hoodie
+            ctx.fillStyle = '#1f6feb';
+            roundRect(ctx, px + 4, py + 16, player.w - 8, 22, 5, true, false);
+
+            // Animated Running Legs
+            ctx.fillStyle = '#30363d';
+            const stride = Math.abs(player.vx) > 25 ? Math.sin(state.time * 20) * 4 : 0;
+            ctx.fillRect(px + 7, py + 37, 7, 9 + stride);
+            ctx.fillRect(px + player.w - 14, py + 37, 7, 9 - stride);
+
+            // Head
+            ctx.fillStyle = '#ffdfb8';
+            roundRect(ctx, px + 6, py + 2, player.w - 12, 16, 5, true, false);
+
+            // Determined Dev Eyes
+            ctx.fillStyle = '#0d1117';
+            const eyeShift = player.facing === 1 ? 5 : -2;
+            ctx.fillRect(px + 11 + eyeShift, py + 7, 3, 3);
+            ctx.fillRect(px + 18 + eyeShift, py + 7, 3, 3);
+
+            // Giant LGTM Mechanical Keyboard / Hammer
+            ctx.save();
+            const handX = px + player.w / 2 + player.facing * 8;
+            const handY = py + 24;
+            ctx.translate(handX, handY);
+
+            let angle = player.facing === 1 ? -0.35 : 0.35;
+            if (player.swingTimer > 0) {
+                const t = 1 - (player.swingTimer / player.swingDuration);
+                const arc = Math.sin(t * Math.PI) * 2.15;
+                angle = player.facing === 1 ? (-0.5 + arc) : (0.5 - arc);
+            }
+            ctx.rotate(angle);
+
+            // Handle
+            ctx.fillStyle = '#8b949e';
+            ctx.fillRect(-3, -34, 6, 36);
+
+            // Mallet Head ("LGTM")
+            const mw = player.espressoTimer > 0 ? 44 : 36;
+            const mh = player.espressoTimer > 0 ? 22 : 18;
+            ctx.fillStyle = '#238636';
+            roundRect(ctx, -mw / 2, -44, mw, mh, 4, true, false);
+            ctx.strokeStyle = '#3fb950';
+            ctx.lineWidth = 1.5;
+            roundRect(ctx, -mw / 2, -44, mw, mh, 4, false, true);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 9px "Fira Code", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('LGTM', 0, -32);
+            ctx.restore();
+        }
+
+        function drawComicSpeechBubble(centerX, bottomY, text, isError) {
+            ctx.save();
+            ctx.font = 'bold 13px "Comic Neue", cursive, sans-serif';
+            const textW = ctx.measureText(text).width;
+            const padX = 12;
+            const boxW = textW + padX * 2;
+            const boxH = 28;
+            const boxX = centerX - boxW / 2;
+            const boxY = bottomY - boxH - 8;
+
+            // Speech bubble body
+            ctx.fillStyle = isError ? '#ffebe9' : '#ffffff';
+            roundRect(ctx, boxX, boxY, boxW, boxH, 8, true, false);
+
+            ctx.strokeStyle = isError ? '#da3633' : '#0d1117';
+            ctx.lineWidth = 2.2;
+            roundRect(ctx, boxX, boxY, boxW, boxH, 8, false, true);
+
+            // Speech bubble pointer triangle
+            ctx.fillStyle = isError ? '#ffebe9' : '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(centerX - 6, boxY + boxH - 1);
+            ctx.lineTo(centerX, boxY + boxH + 8);
+            ctx.lineTo(centerX + 6, boxY + boxH - 1);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = isError ? '#da3633' : '#0d1117';
+            ctx.beginPath();
+            ctx.moveTo(centerX - 6, boxY + boxH);
+            ctx.lineTo(centerX, boxY + boxH + 8);
+            ctx.lineTo(centerX + 6, boxY + boxH);
+            ctx.stroke();
+
+            // Comic Shout Text
+            ctx.fillStyle = isError ? '#cf222e' : '#0d1117';
+            ctx.textAlign = 'center';
+            ctx.fillText(text, centerX, boxY + 18);
+            ctx.restore();
+        }
+
+        function drawLeftEdgeGraveyardZone() {
+            // Danger misty strip along far left screen edge
+            const grad = ctx.createLinearGradient(0, 0, 56, 0);
+            grad.addColorStop(0, 'rgba(218, 54, 51, 0.34)');
+            grad.addColorStop(1, 'rgba(218, 54, 51, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 56, floorY);
+
+            // Dashed vertical hazard line
+            ctx.save();
+            ctx.strokeStyle = 'rgba(248, 81, 73, 0.55)';
+            ctx.setLineDash([6, 6]);
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(42, 0);
+            ctx.lineTo(42, floorY);
+            ctx.stroke();
+            ctx.restore();
+
+            // Vertical label
+            ctx.save();
+            ctx.translate(16, floorY / 2 + 65);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillStyle = 'rgba(248, 81, 73, 0.85)';
+            ctx.font = 'bold 10px "Fira Code", monospace';
+            ctx.fillText('🪦 STALE PR GRAVEYARD', 0, 0);
+            ctx.restore();
+
+            // Render actual mini tombstones for each PR that went through
+            for (let i = 0; i < state.graveyard.length; i++) {
+                const deadPR = state.graveyard[i];
+                const ty = floorY - 36 - i * 44;
+                if (ty < 20) break;
+
+                ctx.fillStyle = '#21262d';
+                roundRect(ctx, 4, ty, 34, 34, 8, true, false);
+                ctx.strokeStyle = '#f85149';
+                ctx.lineWidth = 1.2;
+                roundRect(ctx, 4, ty, 34, 34, 8, false, true);
+
+                ctx.font = '12px sans-serif';
+                ctx.fillText('🪦', 13, ty + 16);
+                ctx.fillStyle = '#ffa657';
+                ctx.font = 'bold 8px "Fira Code", monospace';
+                ctx.fillText(`#${deadPR.id}`, 7, ty + 28);
+            }
+        }
+
+        function roundRect(ctx, x, y, w, h, r, fill, stroke) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+            if (fill) ctx.fill();
+            if (stroke) ctx.stroke();
+        }
+
+        // ==========================================
+        // 9. HUD UPDATES, GAME OVER & SHARE LINKS
+        // ==========================================
+        function updateHUD() {
+            document.getElementById('hud-score').textContent = state.score.toLocaleString();
+            document.getElementById('hud-highscore').textContent = Math.max(highScore, state.score).toLocaleString();
+            document.getElementById('hud-graveyard-count').textContent = `${state.graveyard.length}/${state.maxGraveyard}`;
+
+            // Combo indicator
+            const comboBox = document.getElementById('hud-combo-box');
+            if (state.combo > 1) {
+                comboBox.classList.remove('hidden');
+                comboBox.classList.add('flex');
+                document.getElementById('hud-combo').textContent = `${state.combo}x COMBO`;
+            } else {
+                comboBox.classList.add('hidden');
+                comboBox.classList.remove('flex');
+            }
+
+            // Visual Tombstone Icons in Top Bar
+            const tombContainer = document.getElementById('hud-tombstones');
+            let html = '';
+            for (let i = 0; i < state.maxGraveyard; i++) {
+                if (i < state.graveyard.length) {
+                    html += `<span class="scale-110 drop-shadow" title="RIP #${state.graveyard[i].id}: ${state.graveyard[i].title}">🪦</span>`;
+                } else {
+                    html += `<span class="opacity-25">🪦</span>`;
+                }
+            }
+            tombContainer.innerHTML = html;
+        }
+
+        function updateBuffHUD() {
+            const el = document.getElementById('hud-buffs');
+            if (player.espressoTimer > 0) {
+                el.innerHTML = `<span class="px-2 py-0.5 rounded bg-[#f0883e]/20 border border-[#f0883e] text-[#f0883e] font-bold">☕ ${player.espressoTimer.toFixed(1)}s</span>`;
+            } else {
+                el.innerHTML = '';
+            }
+        }
+
+        function startGame() {
+            sfx.init();
+            resizeCanvas();
+
+            state.running = true;
+            state.gameOver = false;
+            state.cameraX = 0;
+            state.distanceMeters = 0;
+            state.score = 0;
+            state.mergedCount = 0;
+            state.linesDeleted = 0;
+            state.combo = 1;
+            state.bestCombo = 1;
+            state.comboTimer = 0;
+            state.graveyard = [];
+            state.nextPrNumber = 42;
+            state.generatedUntilX = 0;
+            state.spawnTimer = 0.8;
+            state.bossCounter = 0;
+            state.screenShake = 0;
+
+            player.x = 220;
+            player.y = floorY - player.h;
+            player.vx = 0;
+            player.vy = 0;
+            player.facing = 1;
+            player.grounded = true;
+            player.jumpsLeft = 2;
+            player.isSlamming = false;
+            player.swingTimer = 0;
+            player.invulnTimer = 0;
+            player.espressoTimer = 0;
+            player.speechText = "LET'S MERGE SOME PRs!";
+            player.speechTimer = 1.6;
+            player.speechIsError = false;
+
+            platforms = [];
+            monsters = [];
+            projectiles = [];
+            powerups = [];
+            particles = [];
+            floatingTexts = [];
+            bgCommitNodes = [];
+
+            generateWorldAhead(width * 2);
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('gameover-screen').classList.add('hidden');
+            updateHUD();
+        }
+
+        function triggerGameOver() {
+            state.running = false;
+            state.gameOver = true;
+            sfx.gameOverJingle();
+
+            if (state.score > highScore) {
+                highScore = state.score;
+                try {
+                    localStorage.setItem('pr_crusher_mayhem_hi', String(highScore));
+                } catch (e) {}
+            }
+
+            // Populate Game Over Tombstone List
+            const listEl = document.getElementById('gameover-tombstone-list');
+            listEl.innerHTML = state.graveyard.map(g => `
+                <div class="flex items-center justify-between bg-[#161b22] px-2.5 py-1.5 rounded border border-[#da3633]/60">
+                    <span class="truncate text-[#e6edf3]">🪦 <b>RIP #${g.id}:</b> ${g.title}</span>
+                    <span class="text-[#f85149] font-bold ml-2 shrink-0">+${g.add}</span>
+                </div>
+            `).join('');
+
+            document.getElementById('stat-score').textContent = state.score.toLocaleString();
+            document.getElementById('stat-merged').textContent = state.mergedCount;
+            document.getElementById('stat-deleted').textContent = `-${state.linesDeleted.toLocaleString()}`;
+            document.getElementById('stat-combo').textContent = `${state.bestCombo}x`;
+            document.getElementById('gameover-screen').classList.remove('hidden');
+            updateHUD();
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast-msg');
+            document.getElementById('toast-text').textContent = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 2600);
+        }
+
+        function shareChallengeLink(includeScore = false) {
+            const baseUrl = window.location.href.split('?')[0];
+            const shareUrl = includeScore && state.score > 0
+                ? `${baseUrl}?challenge=${state.score}`
+                : baseUrl;
+
+            const text = includeScore && state.score > 0
+                ? `🔨 I squashed ${state.mergedCount} PRs (${state.score} pts) in PR Crusher: Merge Mayhem! Beat my score: ${shareUrl}`
+                : `🔨 Play PR Crusher: Merge Mayhem — the side-scrolling GitHub PR platformer: ${shareUrl}`;
+
+            const helper = document.createElement('textarea');
+            helper.value = text;
+            document.body.appendChild(helper);
+            helper.select();
+            try {
+                document.execCommand('copy');
+                showToast(includeScore ? 'Challenge link copied to clipboard!' : 'Game link copied to clipboard!');
+            } catch (e) {
+                showToast('Copy the URL from your browser address bar to share!');
+            }
+            document.body.removeChild(helper);
+        }
+
+        // ==========================================
+        // 10. KEYBOARD, MOUSE & TOUCH CONTROLS
+        // ==========================================
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowLeft', 'KeyA'].includes(e.code)) keys.left = true;
+            if (['ArrowRight', 'KeyD'].includes(e.code)) keys.right = true;
+            if (['ArrowUp', 'KeyW', 'Space'].includes(e.code)) {
+                if (state.running && !state.gameOver) e.preventDefault();
+                if (!keys.up) {
+                    player.jumpBufferTimer = 0.12;
+                }
+                keys.up = true;
+            }
+            if (['ArrowDown', 'KeyS'].includes(e.code)) {
+                if (!keys.down) handleDownAction();
+                keys.down = true;
+            }
+            if (['KeyJ', 'KeyZ', 'KeyX', 'Enter'].includes(e.code)) {
+                if (state.running && !state.gameOver) {
+                    e.preventDefault();
+                    if (!keys.smash) triggerHammerAttack();
+                    keys.smash = true;
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (['ArrowLeft', 'KeyA'].includes(e.code)) keys.left = false;
+            if (['ArrowRight', 'KeyD'].includes(e.code)) keys.right = false;
+            if (['ArrowUp', 'KeyW', 'Space'].includes(e.code)) keys.up = false;
+            if (['ArrowDown', 'KeyS'].includes(e.code)) keys.down = false;
+            if (['KeyJ', 'KeyZ', 'KeyX', 'Enter'].includes(e.code)) keys.smash = false;
+        });
+
+        canvas.addEventListener('mousedown', () => {
+            if (state.running && !state.gameOver) triggerHammerAttack();
+        });
+
+        function bindTouch(id, downFn, upFn) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                el.classList.add('active');
+                downFn();
+            }, { passive: false });
+            el.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                el.classList.remove('active');
+                if (upFn) upFn();
+            }, { passive: false });
+            el.addEventListener('mousedown', (e) => { e.preventDefault(); downFn(); });
+            el.addEventListener('mouseup', (e) => { e.preventDefault(); if (upFn) upFn(); });
+        }
+
+        bindTouch('touch-left', () => { keys.left = true; }, () => { keys.left = false; });
+        bindTouch('touch-right', () => { keys.right = true; }, () => { keys.right = false; });
+        bindTouch('touch-down', () => { handleDownAction(); }, null);
+        bindTouch('touch-jump', () => { player.jumpBufferTimer = 0.12; }, null);
+        bindTouch('touch-smash', () => { triggerHammerAttack(); }, null);
+
+        document.getElementById('btn-start').addEventListener('click', startGame);
+        document.getElementById('btn-restart').addEventListener('click', startGame);
+        document.getElementById('btn-share-top').addEventListener('click', () => shareChallengeLink(false));
+        document.getElementById('btn-share-start').addEventListener('click', () => shareChallengeLink(false));
+        document.getElementById('btn-share-over').addEventListener('click', () => shareChallengeLink(true));
+
+        document.getElementById('btn-sound').addEventListener('click', (e) => {
+            const muted = sfx.toggleMute();
+            e.target.textContent = muted ? '🔇' : '🔊';
+        });
+
+        // Parse ?challenge=SCORE query parameter
+        (function initChallengeMode() {
+            const params = new URLSearchParams(window.location.search);
+            const target = params.get('challenge');
+            if (target && !isNaN(Number(target))) {
+                document.getElementById('challenge-target').textContent = Number(target).toLocaleString();
+                document.getElementById('challenge-banner').classList.remove('hidden');
+            }
+            document.getElementById('hud-highscore').textContent = highScore.toLocaleString();
+        })();
+
+        // ==========================================
+        // 11. MAIN ANIMATION LOOP
+        // ==========================================
+        let lastTimestamp = 0;
+        function animate(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+            lastTimestamp = timestamp;
+
+            update(dt);
+            draw();
+
+            requestAnimationFrame(animate);
+        }
+
+        window.onload = function () {
+            resizeCanvas();
+            generateWorldAhead(width * 2);
+            draw();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
